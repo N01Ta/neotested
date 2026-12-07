@@ -5,31 +5,450 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Входящие заявки</title>
   <style>
-    body { max-width: 40rem; margin: 2rem auto; padding: 0 1rem; font: 1rem/1.5 system-ui, sans-serif; }
-    textarea { box-sizing: border-box; display: block; width: 100%; margin: .5rem 0; padding: .5rem; font: inherit; }
-    button { padding: .4rem .8rem; font: inherit; }
-    pre { white-space: pre-wrap; }
+    :root {
+      color-scheme: light dark;
+      --bg: #f5f6f8;
+      --surface: #ffffff;
+      --text: #1c1f23;
+      --muted: #5b6470;
+      --border: #d7dce2;
+      --accent: #2457c5;
+      --accent-hover: #1c46a0;
+      --accent-text: #ffffff;
+      --danger: #a3231b;
+      --ok: #1b6b3a;
+      --radius: 10px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #14171a;
+        --surface: #1c2024;
+        --text: #e9edf1;
+        --muted: #a7b0ba;
+        --border: #353c44;
+        --accent: #6ea8ff;
+        --accent-hover: #9cc0ff;
+        --accent-text: #0b1220;
+        --danger: #ff9a91;
+        --ok: #7bd6a0;
+      }
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 1rem/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+
+    main {
+      max-width: 46rem;
+      margin: 0 auto;
+      padding: 2.5rem 1rem 4rem;
+    }
+
+    h1 { margin: 0 0 .4rem; font-size: 1.6rem; }
+    h2 { margin: 0 0 1rem; font-size: 1.2rem; }
+    h3 { margin: 0 0 .35rem; font-size: .85rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+
+    .lead {
+      max-width: 60ch;
+      margin: 0 0 1.5rem;
+      color: var(--muted);
+    }
+
+    form, .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+    }
+
+    form { margin-bottom: 0; }
+
+    label {
+      display: block;
+      margin-bottom: .4rem;
+      font-weight: 600;
+    }
+
+    textarea {
+      display: block;
+      width: 100%;
+      padding: .65rem .75rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg);
+      color: var(--text);
+      font: inherit;
+      resize: vertical;
+    }
+
+    textarea[aria-invalid="true"] { border-color: var(--danger); }
+
+    button {
+      padding: .55rem 1rem;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: var(--accent);
+      color: var(--accent-text);
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:hover:not(:disabled) { background: var(--accent-hover); }
+    button:disabled { opacity: .6; cursor: progress; }
+
+    button.secondary {
+      background: transparent;
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    button.secondary:hover:not(:disabled) { background: var(--bg); }
+
+    :where(button, textarea, [tabindex]):focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: .5rem .75rem;
+    }
+
+    .hint { margin: .5rem 0 0; color: var(--muted); font-size: .9rem; }
+    .field-error { margin: .4rem 0 .75rem; color: var(--danger); font-weight: 600; }
+
+    .status {
+      min-height: 1.5rem;
+      margin: .75rem 0;
+      color: var(--muted);
+    }
+
+    .status[data-state="ok"] { color: var(--ok); font-weight: 600; }
+    .status[data-state="error"] { color: var(--danger); font-weight: 600; }
+
+    .request-text {
+      margin: 0 0 1.25rem;
+      padding: .75rem .9rem;
+      border-left: 3px solid var(--border);
+      background: var(--bg);
+      border-radius: 0 8px 8px 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font: inherit;
+    }
+
+    .topic-row { margin: 0 0 1rem; }
+
+    .badge {
+      display: inline-block;
+      padding: .1rem .6rem;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--bg);
+      color: var(--accent);
+    }
+
+    .notice {
+      margin: 0 0 1rem;
+      padding: .75rem .9rem;
+      border-left: 4px solid var(--danger);
+      background: var(--bg);
+      border-radius: 0 8px 8px 0;
+    }
+
+    .secondary-section { margin-top: 1.25rem; }
   </style>
 </head>
 <body>
-  <h1>Входящие заявки</h1>
-  <form>
-    <label for="message">Текст заявки</label>
-    <textarea id="message" rows="4"></textarea>
-    <button type="submit">Разобрать заявку</button>
-  </form>
-  <pre id="result" aria-live="polite"></pre>
+  <main>
+    <h1>Входящие заявки</h1>
+    <p class="lead">
+      Вставьте текст заявки — AI предложит тему и черновик ответа.
+      Проверьте его и отправьте клиенту сами: ничего не уходит автоматически.
+    </p>
+
+    <form id="triage-form" novalidate>
+      <label for="message">Текст заявки</label>
+      <textarea id="message" name="message" rows="5" aria-describedby="message-error"></textarea>
+      <p id="message-error" class="field-error" role="alert" hidden></p>
+      <div class="actions">
+        <button type="submit" id="submit-button">Разобрать заявку</button>
+      </div>
+    </form>
+
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+
+    <section id="result" class="panel" aria-labelledby="result-title" hidden>
+      <h2 id="result-title">Результат</h2>
+
+      <div>
+        <h3>Исходная заявка</h3>
+        <pre id="request-text" class="request-text"></pre>
+      </div>
+
+      <div id="ready-block" hidden>
+        <p class="topic-row">Тема: <strong id="topic-label" class="badge"></strong></p>
+        <label for="draft">Черновик ответа</label>
+        <textarea id="draft" rows="6" readonly></textarea>
+        <div class="actions secondary-section">
+          <button type="button" id="copy-button">Скопировать черновик</button>
+          <span id="copy-status" class="hint" role="status" aria-live="polite"></span>
+        </div>
+        <p class="hint">Черновик не отправляется автоматически.</p>
+      </div>
+
+      <div id="manual-block" hidden>
+        <p id="manual-message" class="notice"></p>
+        <div class="actions">
+          <button type="button" id="retry-button" class="secondary">Попробовать снова</button>
+        </div>
+        <div class="secondary-section">
+          <label for="manual-reply">Ответ менеджера</label>
+          <textarea id="manual-reply" rows="6" placeholder="Введите ответ вручную…"></textarea>
+          <p class="hint">Ответ не отправляется автоматически — скопируйте его клиенту.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
   <script type="module">
-    const form = document.querySelector("form");
+    const form = document.querySelector("#triage-form");
+    const message = document.querySelector("#message");
+    const messageError = document.querySelector("#message-error");
+    const submitButton = document.querySelector("#submit-button");
+    const status = document.querySelector("#status");
     const result = document.querySelector("#result");
-    form.addEventListener("submit", async (event) => {
+    const requestText = document.querySelector("#request-text");
+    const readyBlock = document.querySelector("#ready-block");
+    const topicLabel = document.querySelector("#topic-label");
+    const draft = document.querySelector("#draft");
+    const copyButton = document.querySelector("#copy-button");
+    const copyStatus = document.querySelector("#copy-status");
+    const manualBlock = document.querySelector("#manual-block");
+    const manualMessage = document.querySelector("#manual-message");
+    const manualReply = document.querySelector("#manual-reply");
+    const retryButton = document.querySelector("#retry-button");
+
+    const MANUAL_REVIEW_MESSAGE = "AI не смог разобрать заявку. Нужен ручной разбор.";
+
+    let busy = false;
+    let currentRequest = "";
+    let requestSequence = 0;
+    let copyTimer = 0;
+
+    function topicName(topic) {
+      switch (topic) {
+        case "delivery": return "Доставка";
+        case "pricing": return "Цены";
+        case "other": return "Другое";
+        default: return null;
+      }
+    }
+
+    function setStatus(text, state = "") {
+      status.textContent = text;
+      if (state) status.dataset.state = state;
+      else delete status.dataset.state;
+    }
+
+    function setBusy(value) {
+      busy = value;
+      submitButton.disabled = value;
+      retryButton.disabled = value;
+      form.setAttribute("aria-busy", String(value));
+    }
+
+    function clearFieldError() {
+      messageError.textContent = "";
+      messageError.hidden = true;
+      message.removeAttribute("aria-invalid");
+    }
+
+    function showFieldError(text) {
+      messageError.textContent = text;
+      messageError.hidden = false;
+      message.setAttribute("aria-invalid", "true");
+      message.focus();
+    }
+
+    function resetResult() {
+      window.clearTimeout(copyTimer);
+      copyTimer = 0;
+      result.hidden = true;
+      readyBlock.hidden = true;
+      manualBlock.hidden = true;
+      requestText.textContent = "";
+      topicLabel.textContent = "";
+      draft.value = "";
+      copyStatus.textContent = "";
+      manualMessage.textContent = "";
+      manualReply.value = "";
+    }
+
+    function renderReady(topic, draftText) {
+      resetResult();
+      requestText.textContent = currentRequest;
+      topicLabel.textContent = topicName(topic);
+      draft.value = draftText;
+      readyBlock.hidden = false;
+      result.hidden = false;
+      setStatus(`Готово. Тема: ${topicName(topic)}.`, "ok");
+      copyButton.focus();
+    }
+
+    function renderManualReview(text) {
+      resetResult();
+      requestText.textContent = currentRequest;
+      manualMessage.textContent = text;
+      manualBlock.hidden = false;
+      result.hidden = false;
+      setStatus("Нужен ручной разбор.", "error");
+      manualReply.focus();
+    }
+
+    function selectDraft() {
+      draft.focus();
+      draft.select();
+    }
+
+    function showCopyStatus(text) {
+      window.clearTimeout(copyTimer);
+      copyStatus.textContent = text;
+      if (text === "Скопировано") {
+        copyTimer = window.setTimeout(() => {
+          copyStatus.textContent = "";
+        }, 2500);
+      }
+    }
+
+    async function copyDraft() {
+      const text = draft.value;
+      if (!text) return;
+
+      const legacyCopy = () => {
+        selectDraft();
+        if (!document.execCommand("copy")) throw new Error("copy_failed");
+      };
+
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          legacyCopy();
+        }
+        showCopyStatus("Скопировано");
+      } catch {
+        try {
+          legacyCopy();
+          showCopyStatus("Скопировано");
+        } catch {
+          showCopyStatus("Не удалось скопировать. Выделите текст и нажмите Ctrl+C.");
+          selectDraft();
+        }
+      }
+    }
+
+    function manualOutcome(text) {
+      return { kind: "manual", message: text };
+    }
+
+    async function requestTriage(text) {
+      const sequence = ++requestSequence;
+      currentRequest = text;
+
+      resetResult();
+      clearFieldError();
+      setBusy(true);
+      setStatus("Разбираем заявку...", "");
+
+      let outcome;
+      try {
+        const response = await fetch("/api/triage", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text }),
+          signal: AbortSignal.timeout(5000),
+        });
+
+        let data = null;
+        try {
+          data = await response.json();
+        } catch {
+          data = null;
+        }
+
+        if (sequence !== requestSequence) return;
+
+        const ready =
+          response.ok &&
+          data?.status === "ready" &&
+          topicName(data?.topic) &&
+          typeof data?.draft === "string" &&
+          data.draft.trim() !== "";
+
+        if (ready) {
+          outcome = { kind: "ready", topic: data.topic, draft: data.draft };
+        } else if (!response.ok) {
+          outcome =
+            data?.status === "invalid_input" || response.status === 400
+              ? manualOutcome("Сервис не принял текст заявки. Проверьте текст и попробуйте снова — или ответьте вручную.")
+              : manualOutcome(`AI недоступен (ошибка ${response.status}). Ответьте вручную или попробуйте снова.`);
+        } else if (data?.status === "manual_review") {
+          outcome = manualOutcome(MANUAL_REVIEW_MESSAGE);
+        } else {
+          outcome = manualOutcome("AI вернул неожиданный ответ. Нужен ручной разбор.");
+        }
+      } catch (error) {
+        if (sequence !== requestSequence) return;
+        outcome = manualOutcome(
+          error?.name === "TimeoutError"
+            ? "Сервер не ответил вовремя. Ответьте вручную или попробуйте снова."
+            : "Не удалось связаться с сервером. Проверьте соединение и попробуйте снова — или ответьте вручную.",
+        );
+      }
+
+      if (sequence !== requestSequence) return;
+
+      setBusy(false);
+      if (outcome.kind === "ready") renderReady(outcome.topic, outcome.draft);
+      else renderManualReview(outcome.message);
+    }
+
+    form.addEventListener("submit", (event) => {
       event.preventDefault();
-      const reply = await fetch("/api/triage", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: document.querySelector("#message").value }),
-      });
-      result.textContent = JSON.stringify(await reply.json(), null, 2);
+      if (busy) return;
+
+      const text = message.value.trim();
+      if (!text) {
+        resetResult();
+        currentRequest = "";
+        setStatus("");
+        showFieldError("Введите текст заявки");
+        return;
+      }
+
+      requestTriage(text);
+    });
+
+    message.addEventListener("input", () => {
+      if (!messageError.hidden) clearFieldError();
+    });
+
+    copyButton.addEventListener("click", copyDraft);
+
+    retryButton.addEventListener("click", () => {
+      if (busy || !currentRequest) return;
+      requestTriage(currentRequest);
     });
   </script>
 </body>
